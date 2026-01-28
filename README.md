@@ -95,28 +95,89 @@ The app saves hours in the following format (note: use the JSONViewer app in Con
 | `slots[].open`  | string  | Opening time in 24-hour format (HH:MM)                         |
 | `slots[].close` | string  | Closing time in 24-hour format (HH:MM)                         |
 
-### Usage Example
+### Usage Example: Store Hours Table
+
+This example shows how to render the hours data as a store hours table on your website:
 
 ```typescript
-import { HoursOfOperation, DayOfWeek } from "./types";
+import type { HoursOfOperation, DayHours } from "./types";
 
-function isBusinessOpen(
-  hours: HoursOfOperation,
-  day: DayOfWeek,
-  time: string,
-): boolean {
-  const dayHours = hours[day];
+const DAYS = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+] as const;
 
-  if (!dayHours.isOpen) return false;
-  if (dayHours.is24Hours) return true;
+const DAY_LABELS: Record<string, string> = {
+  monday: "Monday",
+  tuesday: "Tuesday",
+  wednesday: "Wednesday",
+  thursday: "Thursday",
+  friday: "Friday",
+  saturday: "Saturday",
+  sunday: "Sunday",
+};
 
-  return dayHours.slots.some((slot) => {
-    return time >= slot.open && time <= slot.close;
-  });
+/**
+ * Converts 24-hour time (e.g., "14:30") to 12-hour format (e.g., "2:30 PM")
+ */
+function formatTime(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHours = hours % 12 || 12;
+  return `${displayHours}:${minutes.toString().padStart(2, "0")} ${period}`;
 }
 
-// Check if open on Monday at 2:30 PM
-const open = isBusinessOpen(hoursData, "monday", "14:30");
+/**
+ * Formats a day's hours into a human-readable string
+ */
+function formatDayHours(dayHours: DayHours): string {
+  if (!dayHours.isOpen) {
+    return "Closed";
+  }
+  if (dayHours.is24Hours) {
+    return "Open 24 hours";
+  }
+  return dayHours.slots
+    .map((slot) => `${formatTime(slot.open)} - ${formatTime(slot.close)}`)
+    .join(", ");
+}
+
+/**
+ * React component that renders a store hours table
+ */
+function StoreHoursTable({ hours }: { hours: HoursOfOperation }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>Hours</th>
+        </tr>
+      </thead>
+      <tbody>
+        {DAYS.map((day) => (
+          <tr key={day}>
+            <td>{DAY_LABELS[day]}</td>
+            <td>{formatDayHours(hours[day])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// Example output for a restaurant with lunch break:
+// | Day       | Hours                           |
+// |-----------|---------------------------------|
+// | Monday    | 11:00 AM - 2:00 PM, 5:00 PM - 9:00 PM |
+// | Tuesday   | 11:00 AM - 2:00 PM, 5:00 PM - 9:00 PM |
+// | ...       | ...                             |
+// | Sunday    | Closed                          |
 ```
 
 ## Tech Stack
