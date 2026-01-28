@@ -102,9 +102,17 @@ function DayRow({
         paddingTop: "4px",
       }}
     >
-      <Flex alignItems="center" justifyContent="space-between" gap="spacingM">
+      <Flex
+        alignItems="flex-start"
+        justifyContent="space-between"
+        gap="spacingM"
+      >
         {/* Day name and toggle */}
-        <Flex alignItems="center" gap="spacingS" style={{ minWidth: "110px" }}>
+        <Flex
+          alignItems="center"
+          gap="spacingS"
+          style={{ minWidth: "110px", paddingTop: "4px" }}
+        >
           <Switch
             id={`${day}-open`}
             isChecked={dayHours.isOpen}
@@ -120,7 +128,10 @@ function DayRow({
         </Flex>
 
         {/* 24 hours checkbox - fixed width column */}
-        <Flex alignItems="center" style={{ minWidth: "120px" }}>
+        <Flex
+          alignItems="center"
+          style={{ minWidth: "120px", paddingTop: "4px" }}
+        >
           {dayHours.isOpen ? (
             <Checkbox
               id={`${day}-24hours`}
@@ -166,20 +177,22 @@ function DayRow({
         </Flex>
 
         {/* Menu */}
-        <Menu>
-          <Menu.Trigger>
-            <IconButton
-              variant="transparent"
-              icon={<MoreHorizontalIcon />}
-              aria-label="More options"
-              size="small"
-            />
-          </Menu.Trigger>
-          <Menu.List>
-            <Menu.Item onClick={onCopyToAll}>Copy to all days</Menu.Item>
-            <Menu.Item onClick={onCopyToWeekdays}>Copy to weekdays</Menu.Item>
-          </Menu.List>
-        </Menu>
+        <Box style={{ paddingTop: "4px" }}>
+          <Menu>
+            <Menu.Trigger>
+              <IconButton
+                variant="transparent"
+                icon={<MoreHorizontalIcon />}
+                aria-label="More options"
+                size="small"
+              />
+            </Menu.Trigger>
+            <Menu.List>
+              <Menu.Item onClick={onCopyToAll}>Copy to all days</Menu.Item>
+              <Menu.Item onClick={onCopyToWeekdays}>Copy to weekdays</Menu.Item>
+            </Menu.List>
+          </Menu>
+        </Box>
       </Flex>
     </Box>
   );
