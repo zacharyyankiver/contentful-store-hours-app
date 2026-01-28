@@ -1,10 +1,6 @@
 import { vi } from "vitest";
 import type { FieldAppSDK, DialogAppSDK } from "@contentful/app-sdk";
-import type { HoursOfOperation } from "../../types";
-
-interface DialogInvocationParameters {
-  hours: HoursOfOperation;
-}
+import type { HoursOfOperation, DialogInvocationParameters } from "../../types";
 
 /**
  * Creates a mock FieldAppSDK for testing Field component
@@ -83,7 +79,7 @@ export function createMockDialogSdk(
     parameters: {
       invocation: invocationParameters,
     },
-    close: vi.fn((result?: HoursOfOperation | null) => Promise.resolve()),
+    close: vi.fn((_result?: HoursOfOperation | null) => Promise.resolve()),
     window: {
       startAutoResizer: vi.fn(),
       stopAutoResizer: vi.fn(),

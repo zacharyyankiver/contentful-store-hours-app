@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { DialogAppSDK } from "@contentful/app-sdk";
 import { useSDK } from "@contentful/react-apps-toolkit";
-import { Button, Stack, Box, Flex } from "@contentful/f36-components";
+import { Button, Stack, Flex } from "@contentful/f36-components";
 import { css } from "emotion";
 import DayRow from "../components/DayRow";
 import {
@@ -10,11 +10,8 @@ import {
   DayHours,
   DAYS_OF_WEEK,
   DEFAULT_SLOT,
+  DialogInvocationParameters,
 } from "../types";
-
-interface DialogInvocationParameters {
-  hours: HoursOfOperation;
-}
 
 const styles = {
   container: css({
@@ -58,7 +55,7 @@ const styles = {
 function Dialog() {
   const sdk = useSDK<DialogAppSDK>();
   const invocationParams = sdk.parameters
-    .invocation as DialogInvocationParameters;
+    .invocation as unknown as DialogInvocationParameters;
   const initialHours = invocationParams?.hours || ({} as HoursOfOperation);
 
   const [hours, setHours] = useState<HoursOfOperation>(initialHours);
@@ -75,12 +72,17 @@ function Dialog() {
     }));
   }, []);
 
-  const handleCopyToAll = useCallback(
-    (sourceDay: DayOfWeek) => {
+  /**
+   * Copies the hours configuration from a source day to specified target days.
+   * Deep copies the slots array to avoid shared references between days.
+   */
+  const copyHoursTodays = useCallback(
+    (sourceDay: DayOfWeek, targetDays: DayOfWeek[]) => {
       const sourceHours = hours[sourceDay];
+
       setHours((prev) => {
         const updated = { ...prev };
-        DAYS_OF_WEEK.forEach((day) => {
+        targetDays.forEach((day) => {
           updated[day] = {
             isOpen: sourceHours.isOpen,
             is24Hours: sourceHours.is24Hours,
@@ -93,29 +95,23 @@ function Dialog() {
     [hours],
   );
 
+  /** Copies hours from one day to all days of the week */
+  const handleCopyToAll = useCallback(
+    (sourceDay: DayOfWeek) => copyHoursTodays(sourceDay, [...DAYS_OF_WEEK]),
+    [copyHoursTodays],
+  );
+
+  /** Copies hours from one day to weekdays only (Mon-Fri) */
   const handleCopyToWeekdays = useCallback(
-    (sourceDay: DayOfWeek) => {
-      const sourceHours = hours[sourceDay];
-      const weekdays: DayOfWeek[] = [
+    (sourceDay: DayOfWeek) =>
+      copyHoursTodays(sourceDay, [
         "monday",
         "tuesday",
         "wednesday",
         "thursday",
         "friday",
-      ];
-      setHours((prev) => {
-        const updated = { ...prev };
-        weekdays.forEach((day) => {
-          updated[day] = {
-            isOpen: sourceHours.isOpen,
-            is24Hours: sourceHours.is24Hours,
-            slots: sourceHours.slots.map((slot) => ({ ...slot })),
-          };
-        });
-        return updated;
-      });
-    },
-    [hours],
+      ]),
+    [copyHoursTodays],
   );
 
   const handleSetAllClosed = useCallback(() => {
