@@ -92,19 +92,23 @@ function Field() {
             padding: "12px",
           }}
         >
-          <Stack flexDirection="column" spacing="spacingXs">
+          <Stack
+            flexDirection="column"
+            spacing="spacingXs"
+            alignItems="flex-start"
+          >
             {DAYS_OF_WEEK.map((day) => (
               <Stack
                 key={day}
                 flexDirection="row"
                 justifyContent="flex-start"
                 alignItems="flex-start"
-                spacing="spacingM"
+                spacing="spacingL"
               >
                 <Text
                   fontWeight="fontWeightMedium"
                   fontColor="gray900"
-                  style={{ minWidth: "100px" }}
+                  style={{ width: "90px", flexShrink: 0 }}
                 >
                   {DAY_LABELS[day]}
                 </Text>
