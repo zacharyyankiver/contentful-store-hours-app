@@ -5,12 +5,13 @@ import { Button, Stack, Text, Badge, Box } from "@contentful/f36-components";
 import { ClockIcon } from "@contentful/f36-icons";
 import {
   AppInstallationParameters,
-  HoursOfOperation,
   DEFAULT_HOURS,
+  HoursOfOperation,
   DAYS_OF_WEEK,
   DAY_LABELS,
   DayHours,
 } from "../types";
+import { normalizeHours } from "../utils/hours";
 import { formatDisplayTime } from "../utils/time";
 
 function formatTimeSlot(
@@ -43,10 +44,17 @@ function Field() {
   const installationParameters =
     sdk.parameters.installation as AppInstallationParameters;
   const clockFormat = installationParameters.clockFormat ?? "12h";
+  const configuredDefaultHours =
+    installationParameters.useCustomDefaults &&
+    installationParameters.defaultHours
+      ? normalizeHours(installationParameters.defaultHours, DEFAULT_HOURS)
+      : DEFAULT_HOURS;
 
   const [hours, setHours] = useState<HoursOfOperation>(() => {
     const value = sdk.field.getValue();
-    return value && typeof value === "object" ? value : DEFAULT_HOURS;
+    return value && typeof value === "object"
+      ? normalizeHours(value as HoursOfOperation, configuredDefaultHours)
+      : configuredDefaultHours;
   });
 
   const handleEditHours = useCallback(async () => {

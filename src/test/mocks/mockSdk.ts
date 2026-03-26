@@ -139,8 +139,8 @@ export function createMockConfigSdk(
       space: "test-space-id",
       environment: "test-environment-id",
     },
-    app: {
-      getParameters: vi.fn(() => Promise.resolve(parameters)),
+      app: {
+        getParameters: vi.fn(() => Promise.resolve(parameters)),
       getCurrentState: vi.fn(() => Promise.resolve({ EditorInterface: {} })),
       onConfigure: vi.fn((handler) => {
         configureHandler = handler;

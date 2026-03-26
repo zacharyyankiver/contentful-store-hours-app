@@ -113,4 +113,27 @@ describe("Field", () => {
 
     expect(screen.getAllByText("09:00 - 17:00").length).toBeGreaterThan(0);
   });
+
+  it("uses configured default hours when the field is empty", () => {
+    const customDefaults = {
+      ...mockDefaultHours,
+      monday: {
+        isOpen: true,
+        is24Hours: false,
+        slots: [{ open: "10:00", close: "18:00" }],
+      },
+    };
+
+    mockSdk = createMockFieldSdk({
+      fieldValue: null,
+      installationParameters: {
+        useCustomDefaults: true,
+        defaultHours: customDefaults,
+      },
+    });
+
+    render(<Field />);
+
+    expect(screen.getByText("10:00 AM - 6:00 PM")).toBeInTheDocument();
+  });
 });

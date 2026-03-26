@@ -4,7 +4,6 @@ import { useSDK } from "@contentful/react-apps-toolkit";
 import {
   Box,
   Card,
-  Checkbox,
   Flex,
   Form,
   FormControl,
@@ -14,49 +13,82 @@ import {
   Select,
   Spinner,
   Stack,
-  Text,
+  Switch,
 } from "@contentful/f36-components";
+import ContentTypePicker from "../components/ContentTypePicker";
+import DayRow from "../components/DayRow";
 import {
   AppInstallationParameters,
   ClockFormat,
+  DEFAULT_HOURS,
+  DAYS_OF_WEEK,
+  DayHours,
+  DayOfWeek,
+  HoursOfOperation,
 } from "../types";
+import { cloneHours, normalizeHours } from "../utils/hours";
 
-interface JsonFieldOption {
-  contentTypeId: string;
-  contentTypeName: string;
-  fieldId: string;
-  fieldName: string;
-  isEnabled: boolean;
-  originalEnabled: boolean;
+interface ContentTypeWithJsonFields {
+  id: string;
+  name: string;
+  jsonFieldIds: string[];
 }
 
 const DEFAULT_INSTALLATION_PARAMETERS: Required<AppInstallationParameters> = {
   clockFormat: "12h",
-  selectedFieldIds: [],
+  selectedContentTypeIds: [],
+  useCustomDefaults: false,
+  defaultHours: cloneHours(DEFAULT_HOURS),
 };
-
-function getSelectionId(contentTypeId: string, fieldId: string) {
-  return `${contentTypeId}:${fieldId}`;
-}
 
 function ConfigScreen() {
   const sdk = useSDK<ConfigAppSDK<AppInstallationParameters>>();
   const [clockFormat, setClockFormat] = useState<ClockFormat>("12h");
-  const [fieldOptions, setFieldOptions] = useState<JsonFieldOption[]>([]);
+  const [contentTypes, setContentTypes] = useState<ContentTypeWithJsonFields[]>(
+    [],
+  );
+  const [selectedContentTypeIds, setSelectedContentTypeIds] = useState<
+    string[]
+  >([]);
+  const [useCustomDefaults, setUseCustomDefaults] = useState(false);
+  const [defaultHours, setDefaultHours] = useState<HoursOfOperation>(
+    cloneHours(DEFAULT_HOURS),
+  );
+  const [initialAssignments, setInitialAssignments] = useState<
+    Record<string, boolean>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const installTriggeredRef = useRef(false);
 
-  const loadFieldOptions = useCallback(async () => {
+  const contentTypeMap = useMemo(() => {
+    return contentTypes.reduce<Record<string, ContentTypeWithJsonFields>>(
+      (map, contentType) => {
+        map[contentType.id] = contentType;
+        return map;
+      },
+      {},
+    );
+  }, [contentTypes]);
+
+  const loadConfiguration = useCallback(async () => {
     setIsLoading(true);
     setError(null);
 
     try {
       const currentParameters =
         (await sdk.app.getParameters()) ?? DEFAULT_INSTALLATION_PARAMETERS;
-      setClockFormat(currentParameters.clockFormat ?? "12h");
+      const savedContentTypeIds = currentParameters.selectedContentTypeIds ?? [];
+      const savedDefaultHours = normalizeHours(
+        currentParameters.defaultHours,
+        DEFAULT_HOURS,
+      );
 
-      const contentTypesResponse = (await sdk.cma.contentType.getMany({})) as {
+      setClockFormat(currentParameters.clockFormat ?? "12h");
+      setUseCustomDefaults(currentParameters.useCustomDefaults ?? false);
+      setDefaultHours(savedDefaultHours);
+
+      const response = (await sdk.cma.contentType.getMany({})) as {
         items?: Array<{
           name: string;
           sys: { id: string };
@@ -64,9 +96,16 @@ function ConfigScreen() {
         }>;
       };
 
-      const contentTypes = contentTypesResponse.items ?? [];
-      const jsonFieldOptions = await Promise.all(
-        contentTypes.map(async (contentType) => {
+      const eligibleContentTypes = await Promise.all(
+        (response.items ?? []).map(async (contentType) => {
+          const jsonFieldIds = (contentType.fields ?? [])
+            .filter((field) => field.type === "Object")
+            .map((field) => field.id);
+
+          if (jsonFieldIds.length === 0) {
+            return null;
+          }
+
           const editorInterface = (await sdk.cma.editorInterface.get({
             contentTypeId: contentType.sys.id,
           })) as {
@@ -77,40 +116,51 @@ function ConfigScreen() {
             }>;
           };
 
-          const eligibleFields = (contentType.fields ?? []).filter(
-            (field) => field.type === "Object",
-          );
-
-          return eligibleFields.map((field) => {
-            const matchingControl = (editorInterface.controls ?? []).find(
-              (control) => control.fieldId === field.id,
+          const appAssignedToAllJsonFields = jsonFieldIds.every((fieldId) => {
+            const control = (editorInterface.controls ?? []).find(
+              (entry) => entry.fieldId === fieldId,
             );
-            const isConfiguredForApp =
-              matchingControl?.widgetNamespace === "app" &&
-              matchingControl.widgetId === sdk.ids.app;
-            const persistedSelection =
-              currentParameters.selectedFieldIds?.includes(
-                getSelectionId(contentType.sys.id, field.id),
-              ) ?? false;
 
-            const isEnabled = isConfiguredForApp || persistedSelection;
-
-            return {
-              contentTypeId: contentType.sys.id,
-              contentTypeName: contentType.name,
-              fieldId: field.id,
-              fieldName: field.name,
-              isEnabled,
-              originalEnabled: isConfiguredForApp,
-            };
+            return (
+              control?.widgetNamespace === "app" &&
+              control.widgetId === sdk.ids.app
+            );
           });
+
+          return {
+            id: contentType.sys.id,
+            name: contentType.name,
+            jsonFieldIds,
+            initiallyAssigned:
+              appAssignedToAllJsonFields ||
+              savedContentTypeIds.includes(contentType.sys.id),
+          };
         }),
       );
 
-      setFieldOptions(jsonFieldOptions.flat());
+      const filteredContentTypes = eligibleContentTypes.filter(Boolean) as Array<
+        ContentTypeWithJsonFields & { initiallyAssigned: boolean }
+      >;
+
+      setContentTypes(
+        filteredContentTypes.map(({ initiallyAssigned, ...contentType }) => ({
+          ...contentType,
+        })),
+      );
+      setSelectedContentTypeIds(
+        filteredContentTypes
+          .filter((contentType) => contentType.initiallyAssigned)
+          .map((contentType) => contentType.id),
+      );
+      setInitialAssignments(
+        filteredContentTypes.reduce<Record<string, boolean>>((map, contentType) => {
+          map[contentType.id] = contentType.initiallyAssigned;
+          return map;
+        }, {}),
+      );
     } catch (loadError) {
       console.error(loadError);
-      setError("Failed to load content types and JSON fields.");
+      setError("Failed to load content types and app configuration.");
     } finally {
       setIsLoading(false);
       sdk.app.setReady();
@@ -118,16 +168,12 @@ function ConfigScreen() {
   }, [sdk]);
 
   useEffect(() => {
-    loadFieldOptions();
-  }, [loadFieldOptions]);
+    loadConfiguration();
+  }, [loadConfiguration]);
 
   const onConfigure = useCallback(async () => {
-    const selectedFieldIds = fieldOptions
-      .filter((field) => field.isEnabled)
-      .map((field) => getSelectionId(field.contentTypeId, field.fieldId));
-
-    if (selectedFieldIds.length === 0) {
-      sdk.notifier.error("Select at least one JSON field before installing.");
+    if (selectedContentTypeIds.length === 0) {
+      sdk.notifier.error("Select at least one content type before installing.");
       return false;
     }
 
@@ -136,15 +182,17 @@ function ConfigScreen() {
     return {
       parameters: {
         clockFormat,
-        selectedFieldIds,
+        selectedContentTypeIds,
+        useCustomDefaults,
+        defaultHours: useCustomDefaults ? normalizeHours(defaultHours) : undefined,
       },
       targetState: await sdk.app.getCurrentState(),
     };
-  }, [clockFormat, fieldOptions, sdk]);
+  }, [clockFormat, defaultHours, sdk, selectedContentTypeIds, useCustomDefaults]);
 
   useEffect(() => {
     sdk.app.onConfigure(onConfigure);
-  }, [sdk, onConfigure]);
+  }, [onConfigure, sdk]);
 
   useEffect(() => {
     sdk.app.onConfigurationCompleted(async (completionError) => {
@@ -159,16 +207,22 @@ function ConfigScreen() {
         return;
       }
 
-      const changedContentTypeIds = Array.from(
-        new Set(
-          fieldOptions
-            .filter((field) => field.isEnabled !== field.originalEnabled)
-            .map((field) => field.contentTypeId),
-        ),
-      );
+      const changedContentTypeIds = contentTypes
+        .map((contentType) => contentType.id)
+        .filter(
+          (contentTypeId) =>
+            Boolean(initialAssignments[contentTypeId]) !==
+            selectedContentTypeIds.includes(contentTypeId),
+        );
 
       await Promise.all(
         changedContentTypeIds.map(async (contentTypeId) => {
+          const contentType = contentTypeMap[contentTypeId];
+
+          if (!contentType) {
+            return;
+          }
+
           const editorInterface = (await sdk.cma.editorInterface.get({
             contentTypeId,
           })) as {
@@ -179,28 +233,23 @@ function ConfigScreen() {
             }>;
           };
 
-          const changedFields = fieldOptions.filter(
-            (field) => field.contentTypeId === contentTypeId,
-          );
-          const changedFieldIds = new Set(
-            changedFields.map((field) => field.fieldId),
-          );
-
+          const jsonFieldIds = new Set(contentType.jsonFieldIds);
           const untouchedControls = (editorInterface.controls ?? []).filter(
-            (control) => !changedFieldIds.has(control.fieldId),
+            (control) => !jsonFieldIds.has(control.fieldId),
           );
+          const assignApp = selectedContentTypeIds.includes(contentTypeId);
 
           const updatedControls = [
             ...untouchedControls,
-            ...changedFields.map((field) =>
-              field.isEnabled
+            ...contentType.jsonFieldIds.map((fieldId) =>
+              assignApp
                 ? {
-                    fieldId: field.fieldId,
+                    fieldId,
                     widgetId: sdk.ids.app,
                     widgetNamespace: "app",
                   }
                 : {
-                    fieldId: field.fieldId,
+                    fieldId,
                     widgetId: "objectEditor",
                     widgetNamespace: "builtin",
                   },
@@ -217,39 +266,71 @@ function ConfigScreen() {
         }),
       );
 
-      setFieldOptions((currentOptions) =>
-        currentOptions.map((field) => ({
-          ...field,
-          originalEnabled: field.isEnabled,
-        })),
+      setInitialAssignments(
+        contentTypes.reduce<Record<string, boolean>>((map, contentType) => {
+          map[contentType.id] = selectedContentTypeIds.includes(contentType.id);
+          return map;
+        }, {}),
       );
     });
-  }, [fieldOptions, sdk]);
+  }, [contentTypeMap, contentTypes, initialAssignments, sdk, selectedContentTypeIds]);
 
-  const groupedFieldOptions = useMemo(() => {
-    return fieldOptions.reduce<Record<string, JsonFieldOption[]>>(
-      (groups, field) => {
-        const group = groups[field.contentTypeName] ?? [];
-        group.push(field);
-        groups[field.contentTypeName] = group;
-        return groups;
-      },
-      {},
-    );
-  }, [fieldOptions]);
+  const pickerOptions = useMemo(() => {
+    return contentTypes
+      .slice()
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((contentType) => ({
+        id: contentType.id,
+        name: contentType.name,
+        jsonFieldCount: contentType.jsonFieldIds.length,
+      }));
+  }, [contentTypes]);
 
-  const handleToggleField = useCallback(
-    (selectionId: string) => {
-      setFieldOptions((currentOptions) =>
-        currentOptions.map((field) =>
-          getSelectionId(field.contentTypeId, field.fieldId) === selectionId
-            ? { ...field, isEnabled: !field.isEnabled }
-            : field,
-        ),
-      );
+  const handleDefaultDayChange = useCallback(
+    (day: DayOfWeek, dayHours: DayHours) => {
+      setDefaultHours((currentHours) => ({
+        ...currentHours,
+        [day]: dayHours,
+      }));
     },
     [],
   );
+
+  const handleCopyDefaultsToAll = useCallback((sourceDay: DayOfWeek) => {
+    setDefaultHours((currentHours) => {
+      const nextHours = cloneHours(currentHours);
+      const sourceHours = currentHours[sourceDay];
+
+      DAYS_OF_WEEK.forEach((day) => {
+        nextHours[day] = {
+          isOpen: sourceHours.isOpen,
+          is24Hours: sourceHours.is24Hours,
+          slots: sourceHours.slots.map((slot) => ({ ...slot })),
+        };
+      });
+
+      return nextHours;
+    });
+  }, []);
+
+  const handleCopyDefaultsToWeekdays = useCallback((sourceDay: DayOfWeek) => {
+    setDefaultHours((currentHours) => {
+      const nextHours = cloneHours(currentHours);
+      const sourceHours = currentHours[sourceDay];
+
+      ["monday", "tuesday", "wednesday", "thursday", "friday"].forEach(
+        (day) => {
+          nextHours[day as DayOfWeek] = {
+            isOpen: sourceHours.isOpen,
+            is24Hours: sourceHours.is24Hours,
+            slots: sourceHours.slots.map((slot) => ({ ...slot })),
+          };
+        },
+      );
+
+      return nextHours;
+    });
+  }, []);
 
   if (isLoading) {
     return (
@@ -271,13 +352,40 @@ function ConfigScreen() {
     <Flex justifyContent="center" padding="spacingXl">
       <Card style={{ width: "100%", maxWidth: "960px" }}>
         <Form>
-          <Stack flexDirection="column" spacing="spacingL">
+          <Stack flexDirection="column" spacing="spacingXl">
             <Box>
               <Heading>Set up Closing Time</Heading>
               <Paragraph>
-                Choose which JSON fields should use Closing Time and how times
-                should be displayed to editors.
+                Configure where Closing Time appears and how authors should see
+                store hours while editing content.
               </Paragraph>
+            </Box>
+
+            <Box>
+              <Heading as="h2" marginBottom="spacingS">
+                Assign content types
+              </Heading>
+              <Paragraph marginBottom="spacingM">
+                Select the content type(s) you want to use with Closing Time.
+                You can change this anytime by navigating to the &quot;Fields&quot;
+                tab in your content model and unassigning the app from the JSON
+                field.
+              </Paragraph>
+              {pickerOptions.length === 0 ? (
+                <Note variant="warning">
+                  No content types with JSON object fields were found in this
+                  space yet.
+                </Note>
+              ) : (
+                <FormControl>
+                  <FormControl.Label>Content types</FormControl.Label>
+                  <ContentTypePicker
+                    contentTypes={pickerOptions}
+                    selectedContentTypeIds={selectedContentTypeIds}
+                    onSelectionChange={setSelectedContentTypeIds}
+                  />
+                </FormControl>
+              )}
             </Box>
 
             <FormControl>
@@ -292,64 +400,60 @@ function ConfigScreen() {
                 <Select.Option value="24h">24-hour clock</Select.Option>
               </Select>
               <FormControl.HelpText>
-                Stored values remain in `HH:MM` JSON format. This only changes
-                how editors see the time selectors and summaries.
+                Stored values stay in `HH:MM` JSON format. This only changes how
+                authors see times in the field summary and editor.
               </FormControl.HelpText>
             </FormControl>
 
             <Box>
-              <Heading as="h2">Assign JSON fields</Heading>
-              <Paragraph>
-                Select the JSON object fields where Closing Time should become
-                the default field editor.
-              </Paragraph>
+              <Heading as="h2" marginBottom="spacingS">
+                Default hours
+              </Heading>
+              <Flex alignItems="flex-start" gap="spacingM">
+                <Switch
+                  id="use-custom-defaults"
+                  isChecked={useCustomDefaults}
+                  onChange={() => setUseCustomDefaults((enabled) => !enabled)}
+                />
+                <Box>
+                  <Paragraph marginBottom="none" style={{ fontWeight: 600 }}>
+                    Set default hours before install
+                  </Paragraph>
+                  <Paragraph marginTop="none" marginBottom="none">
+                    Enable default opening and closing hours for each day. If
+                    disabled, Closing Time keeps the current built-in defaults.
+                  </Paragraph>
+                </Box>
+              </Flex>
+
+              {useCustomDefaults && (
+                <Box marginTop="spacingL">
+                  <Paragraph>
+                    Configure the initial hours authors should see the first
+                    time they open Closing Time on an empty field.
+                  </Paragraph>
+                  <Card style={{ backgroundColor: "#f7f9fa", padding: "16px" }}>
+                    <Stack flexDirection="column" spacing="spacingM">
+                      {DAYS_OF_WEEK.map((day) => (
+                        <DayRow
+                          key={day}
+                          day={day}
+                          dayHours={defaultHours[day]}
+                          onChange={(dayHours) =>
+                            handleDefaultDayChange(day, dayHours)
+                          }
+                          onCopyToAll={() => handleCopyDefaultsToAll(day)}
+                          onCopyToWeekdays={() =>
+                            handleCopyDefaultsToWeekdays(day)
+                          }
+                          clockFormat={clockFormat}
+                        />
+                      ))}
+                    </Stack>
+                  </Card>
+                </Box>
+              )}
             </Box>
-
-            {fieldOptions.length === 0 ? (
-              <Note variant="warning">
-                No JSON object fields were found in this space yet. Add a JSON
-                field to a content type, then reopen this screen.
-              </Note>
-            ) : (
-              <Stack flexDirection="column" spacing="spacingM">
-                {Object.entries(groupedFieldOptions)
-                  .sort(([left], [right]) => left.localeCompare(right))
-                  .map(([contentTypeName, fields]) => (
-                    <Card
-                      key={contentTypeName}
-                      style={{ backgroundColor: "#f7f9fa", padding: "16px" }}
-                    >
-                      <Stack flexDirection="column" spacing="spacingS">
-                        <Text fontWeight="fontWeightDemiBold">
-                          {contentTypeName}
-                        </Text>
-                        {fields
-                          .slice()
-                          .sort((left, right) =>
-                            left.fieldName.localeCompare(right.fieldName),
-                          )
-                          .map((field) => {
-                            const selectionId = getSelectionId(
-                              field.contentTypeId,
-                              field.fieldId,
-                            );
-
-                            return (
-                              <Checkbox
-                                key={selectionId}
-                                id={selectionId}
-                                isChecked={field.isEnabled}
-                                onChange={() => handleToggleField(selectionId)}
-                              >
-                                {field.fieldName}
-                              </Checkbox>
-                            );
-                          })}
-                      </Stack>
-                    </Card>
-                  ))}
-              </Stack>
-            )}
           </Stack>
         </Form>
       </Card>

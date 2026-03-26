@@ -70,5 +70,7 @@ export interface DialogInvocationParameters {
 
 export interface AppInstallationParameters {
   clockFormat?: ClockFormat;
-  selectedFieldIds?: string[];
+  selectedContentTypeIds?: string[];
+  useCustomDefaults?: boolean;
+  defaultHours?: HoursOfOperation;
 }

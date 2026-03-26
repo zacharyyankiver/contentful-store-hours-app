@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import type { ConfigAppSDK } from "@contentful/app-sdk";
 import ConfigScreen from "./ConfigScreen";
 import { createMockConfigSdk } from "../test/mocks/mockSdk";
+import { mockDefaultHours } from "../test/mocks/mockHours";
 
 let mockSdk: ConfigAppSDK;
 
@@ -13,7 +14,12 @@ vi.mock("@contentful/react-apps-toolkit", () => ({
 describe("ConfigScreen", () => {
   beforeEach(() => {
     mockSdk = createMockConfigSdk({
-      parameters: { clockFormat: "24h", selectedFieldIds: ["store:hours"] },
+      parameters: {
+        clockFormat: "24h",
+        selectedContentTypeIds: ["store"],
+        useCustomDefaults: true,
+        defaultHours: mockDefaultHours,
+      },
       contentTypes: [
         {
           name: "Store",
@@ -36,16 +42,17 @@ describe("ConfigScreen", () => {
     render(<ConfigScreen />);
 
     await waitFor(() => {
-      expect(screen.getByText("Store")).toBeInTheDocument();
+      expect(screen.getByText("Set default hours before install")).toBeInTheDocument();
     });
 
-    expect(screen.getByLabelText("Hours")).toBeChecked();
+    expect(screen.getAllByText("Store").length).toBeGreaterThan(0);
     expect(screen.getByDisplayValue("24-hour clock")).toBeInTheDocument();
+    expect(screen.getAllByRole("switch")[0]).toBeChecked();
   });
 
-  it("rejects configure when no field is selected", async () => {
+  it("rejects configure when no content type is selected", async () => {
     mockSdk = createMockConfigSdk({
-      parameters: { clockFormat: "12h", selectedFieldIds: [] },
+      parameters: { clockFormat: "12h", selectedContentTypeIds: [] },
       contentTypes: [
         {
           name: "Store",
@@ -58,7 +65,7 @@ describe("ConfigScreen", () => {
     render(<ConfigScreen />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Hours")).toBeInTheDocument();
+      expect(screen.getByText("Content types")).toBeInTheDocument();
     });
 
     const result = await (mockSdk as ConfigAppSDK & {
