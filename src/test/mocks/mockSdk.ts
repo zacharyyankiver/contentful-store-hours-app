@@ -1,6 +1,14 @@
 import { vi } from "vitest";
-import type { FieldAppSDK, DialogAppSDK } from "@contentful/app-sdk";
-import type { HoursOfOperation, DialogInvocationParameters } from "../../types";
+import type {
+  ConfigAppSDK,
+  DialogAppSDK,
+  FieldAppSDK,
+} from "@contentful/app-sdk";
+import type {
+  AppInstallationParameters,
+  HoursOfOperation,
+  DialogInvocationParameters,
+} from "../../types";
 
 /**
  * Creates a mock FieldAppSDK for testing Field component
@@ -8,9 +16,10 @@ import type { HoursOfOperation, DialogInvocationParameters } from "../../types";
 export function createMockFieldSdk(
   options: {
     fieldValue?: HoursOfOperation | null;
+    installationParameters?: AppInstallationParameters;
   } = {},
 ): FieldAppSDK {
-  const { fieldValue = null } = options;
+  const { fieldValue = null, installationParameters = {} } = options;
 
   let currentValue = fieldValue;
 
@@ -49,7 +58,7 @@ export function createMockFieldSdk(
       ),
     },
     parameters: {
-      installation: {},
+      installation: installationParameters,
       instance: {},
     },
     window: {
@@ -66,9 +75,10 @@ export function createMockFieldSdk(
 export function createMockDialogSdk(
   options: {
     invocationParameters?: DialogInvocationParameters;
+    installationParameters?: AppInstallationParameters;
   } = {},
 ): DialogAppSDK {
-  const { invocationParameters } = options;
+  const { invocationParameters, installationParameters = {} } = options;
 
   return {
     ids: {
@@ -77,6 +87,7 @@ export function createMockDialogSdk(
       environment: "test-environment-id",
     },
     parameters: {
+      installation: installationParameters,
       invocation: invocationParameters,
     },
     close: vi.fn((_result?: HoursOfOperation | null) => Promise.resolve()),
@@ -86,4 +97,101 @@ export function createMockDialogSdk(
       updateHeight: vi.fn(),
     },
   } as unknown as DialogAppSDK;
+}
+
+/**
+ * Creates a mock ConfigAppSDK for testing ConfigScreen component
+ */
+export function createMockConfigSdk(
+  options: {
+    parameters?: AppInstallationParameters | null;
+    contentTypes?: Array<{
+      name: string;
+      sys: { id: string };
+      fields: Array<{ id: string; name: string; type: string }>;
+    }>;
+    editorInterfaces?: Record<
+      string,
+      {
+        controls?: Array<{
+          fieldId: string;
+          widgetId?: string;
+          widgetNamespace?: string;
+        }>;
+      }
+    >;
+  } = {},
+): ConfigAppSDK<AppInstallationParameters> {
+  const {
+    parameters = null,
+    contentTypes = [],
+    editorInterfaces = {},
+  } = options;
+
+  let configureHandler: (() => unknown | Promise<unknown>) | undefined;
+  let completionHandler:
+    | ((err: null | { message: string }) => void | Promise<void>)
+    | undefined;
+
+  return {
+    ids: {
+      app: "test-app-id",
+      space: "test-space-id",
+      environment: "test-environment-id",
+    },
+    app: {
+      getParameters: vi.fn(() => Promise.resolve(parameters)),
+      getCurrentState: vi.fn(() => Promise.resolve({ EditorInterface: {} })),
+      onConfigure: vi.fn((handler) => {
+        configureHandler = handler;
+      }),
+      onConfigurationCompleted: vi.fn((handler) => {
+        completionHandler = handler;
+      }),
+      setReady: vi.fn(() => Promise.resolve()),
+      isInstalled: vi.fn(() => Promise.resolve(Boolean(parameters))),
+    },
+    cma: {
+      contentType: {
+        getMany: vi.fn(() => Promise.resolve({ items: contentTypes })),
+      },
+      editorInterface: {
+        get: vi.fn(({ contentTypeId }: { contentTypeId: string }) =>
+          Promise.resolve(
+            editorInterfaces[contentTypeId] ?? {
+              controls: [],
+            },
+          ),
+        ),
+        update: vi.fn(
+          (
+            { contentTypeId }: { contentTypeId: string },
+            value: {
+              controls?: Array<{
+                fieldId: string;
+                widgetId?: string;
+                widgetNamespace?: string;
+              }>;
+            },
+          ) => {
+            editorInterfaces[contentTypeId] = value;
+            return Promise.resolve(value);
+          },
+        ),
+      },
+    },
+    notifier: {
+      error: vi.fn(),
+      success: vi.fn(),
+      warning: vi.fn(),
+    },
+    window: {
+      startAutoResizer: vi.fn(),
+      stopAutoResizer: vi.fn(),
+      updateHeight: vi.fn(),
+    },
+    __invokeConfigure: async () => configureHandler?.(),
+    __invokeConfigurationCompleted: async (error: null | { message: string }) =>
+      completionHandler?.(error),
+  } as unknown as ConfigAppSDK<AppInstallationParameters>;
 }

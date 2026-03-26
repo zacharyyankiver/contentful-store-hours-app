@@ -12,6 +12,7 @@ import {
 import { PlusIcon, MoreHorizontalIcon } from "@contentful/f36-icons";
 import TimeSlotInput from "./TimeSlotInput";
 import {
+  ClockFormat,
   DayOfWeek,
   DayHours,
   DAY_LABELS,
@@ -25,6 +26,7 @@ interface DayRowProps {
   onChange: (dayHours: DayHours) => void;
   onCopyToAll: () => void;
   onCopyToWeekdays: () => void;
+  clockFormat?: ClockFormat;
 }
 
 function DayRow({
@@ -33,6 +35,7 @@ function DayRow({
   onChange,
   onCopyToAll,
   onCopyToWeekdays,
+  clockFormat = "12h",
 }: DayRowProps) {
   const handleOpenChange = useCallback(
     (isOpen: boolean) => {
@@ -164,6 +167,7 @@ function DayRow({
               onChange={(newSlot) => handleSlotChange(index, newSlot)}
               onRemove={() => handleRemoveSlot(index)}
               canRemove={dayHours.slots.length > 1}
+              clockFormat={clockFormat}
             />
           ))}
           <Button

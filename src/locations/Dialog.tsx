@@ -5,6 +5,7 @@ import { Button, Stack, Flex } from "@contentful/f36-components";
 import { css } from "emotion";
 import DayRow from "../components/DayRow";
 import {
+  AppInstallationParameters,
   HoursOfOperation,
   DayOfWeek,
   DayHours,
@@ -54,6 +55,9 @@ const styles = {
 
 function Dialog() {
   const sdk = useSDK<DialogAppSDK>();
+  const installationParameters =
+    sdk.parameters.installation as AppInstallationParameters;
+  const clockFormat = installationParameters.clockFormat ?? "12h";
   const invocationParams = sdk.parameters
     .invocation as unknown as DialogInvocationParameters;
   const initialHours = invocationParams?.hours || ({} as HoursOfOperation);
@@ -206,6 +210,7 @@ function Dialog() {
               onChange={(dayHours) => handleDayChange(day, dayHours)}
               onCopyToAll={() => handleCopyToAll(day)}
               onCopyToWeekdays={() => handleCopyToWeekdays(day)}
+              clockFormat={clockFormat}
             />
           ))}
         </Stack>

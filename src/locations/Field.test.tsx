@@ -102,4 +102,15 @@ describe("Field", () => {
 
     expect(screen.getByText("1 day open")).toBeInTheDocument();
   });
+
+  it("uses 24-hour display when configured", () => {
+    mockSdk = createMockFieldSdk({
+      fieldValue: mockDefaultHours,
+      installationParameters: { clockFormat: "24h" },
+    });
+
+    render(<Field />);
+
+    expect(screen.getAllByText("09:00 - 17:00").length).toBeGreaterThan(0);
+  });
 });

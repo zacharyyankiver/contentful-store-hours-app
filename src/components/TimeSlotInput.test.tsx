@@ -116,4 +116,19 @@ describe("TimeSlotInput", () => {
 
     expect(screen.getByText("to")).toBeInTheDocument();
   });
+
+  it("renders 24-hour labels when configured", () => {
+    render(
+      <TimeSlotInput
+        slot={defaultSlot}
+        onChange={() => {}}
+        onRemove={() => {}}
+        canRemove={false}
+        clockFormat="24h"
+      />,
+    );
+
+    expect(screen.getAllByRole("option", { name: "09:00" }).length).toBe(2);
+    expect(screen.getAllByRole("option", { name: "17:00" }).length).toBe(2);
+  });
 });

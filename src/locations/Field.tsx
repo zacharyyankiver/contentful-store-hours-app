@@ -4,52 +4,45 @@ import { useSDK, useAutoResizer } from "@contentful/react-apps-toolkit";
 import { Button, Stack, Text, Badge, Box } from "@contentful/f36-components";
 import { ClockIcon } from "@contentful/f36-icons";
 import {
+  AppInstallationParameters,
   HoursOfOperation,
   DEFAULT_HOURS,
   DAYS_OF_WEEK,
   DAY_LABELS,
   DayHours,
 } from "../types";
+import { formatDisplayTime } from "../utils/time";
 
-function formatTimeSlot(slot: { open: string; close: string }): string {
-  /**
-   * Converts 24-hour time string to 12-hour format with AM/PM.
-   *
-   * @param time - Time in 24-hour format, e.g., "14:30"
-   * @returns Formatted time, e.g., "2:30 PM"
-   *
-   * Conversion logic:
-   * - Hours 0-11 → AM, hours 12-23 → PM
-   * - Hour 0 displays as 12 (midnight), hour 12 stays as 12 (noon)
-   * - Hours 13-23 convert to 1-11 (e.g., 14 → 2)
-   */
-  const formatTime = (time: string) => {
-    const [hours, minutes] = time.split(":").map(Number);
-    const period = hours >= 12 ? "PM" : "AM";
-    // Convert 24-hour to 12-hour: 0→12, 1-11→1-11, 12→12, 13-23→1-11
-    const displayHours = hours % 12 || 12;
-    return `${displayHours}:${minutes.toString().padStart(2, "0")} ${period}`;
-  };
-  return `${formatTime(slot.open)} - ${formatTime(slot.close)}`;
+function formatTimeSlot(
+  slot: { open: string; close: string },
+  clockFormat: AppInstallationParameters["clockFormat"] = "12h",
+): string {
+  return `${formatDisplayTime(slot.open, clockFormat)} - ${formatDisplayTime(slot.close, clockFormat)}`;
 }
 
 /**
  * Formats a day's hours into an array of display strings.
  * Returns multiple strings when a day has multiple time slots (e.g., lunch break).
  */
-function formatDayHours(dayHours: DayHours): string[] {
+function formatDayHours(
+  dayHours: DayHours,
+  clockFormat: AppInstallationParameters["clockFormat"] = "12h",
+): string[] {
   if (!dayHours.isOpen) {
     return ["Closed"];
   }
   if (dayHours.is24Hours) {
     return ["Open 24 hours"];
   }
-  return dayHours.slots.map(formatTimeSlot);
+  return dayHours.slots.map((slot) => formatTimeSlot(slot, clockFormat));
 }
 
 function Field() {
   const sdk = useSDK<FieldAppSDK>();
   useAutoResizer();
+  const installationParameters =
+    sdk.parameters.installation as AppInstallationParameters;
+  const clockFormat = installationParameters.clockFormat ?? "12h";
 
   const [hours, setHours] = useState<HoursOfOperation>(() => {
     const value = sdk.field.getValue();
@@ -113,7 +106,7 @@ function Field() {
                   {DAY_LABELS[day]}
                 </Text>
                 <Stack flexDirection="column" spacing="none">
-                  {formatDayHours(hours[day]).map((line, index) => (
+                  {formatDayHours(hours[day], clockFormat).map((line, index) => (
                     <Text
                       key={index}
                       fontColor="gray700"

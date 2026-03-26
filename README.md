@@ -8,6 +8,8 @@ A Contentful App Framework app for managing business hours of operation. Provide
 - Support for multiple time slots per day (e.g., lunch breaks)
 - 24-hour operation toggle
 - Copy hours to all days or weekdays
+- Installation-time field assignment for JSON object fields
+- Configurable 12-hour or 24-hour editor display
 - Clean, simple JSON output format
 
 ## Installation
@@ -34,9 +36,21 @@ npm run build
 
 1. Create a new app in your Contentful organization
 2. Set the app URL to your hosted app or `http://localhost:3000` for development
-3. Enable the "Entry field" location and select "JSON object" as the field type
+3. Enable the "Entry field", "Dialog", and "App configuration" locations
 4. Install the app in your space
-5. Add a JSON field to your content type and select this app as the appearance
+5. In the configuration screen:
+   - Select the JSON object fields that should use Closing Time
+   - Choose whether editors should see a 12-hour or 24-hour clock
+6. Save the installation and open an entry that uses one of the selected fields
+
+## Configuration
+
+Closing Time stores all times in 24-hour JSON values such as `09:00` and
+`17:00`. The installation setting only changes how those values are displayed in
+the field summary and dialog editor:
+
+- `12-hour clock`: displays times like `9:00 AM`
+- `24-hour clock`: displays times like `09:00`
 
 ## JSON Data Format
 

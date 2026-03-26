@@ -3,6 +3,8 @@ export interface TimeSlot {
   close: string;
 }
 
+export type ClockFormat = "12h" | "24h";
+
 export interface DayHours {
   isOpen: boolean;
   is24Hours: boolean;
@@ -64,4 +66,9 @@ export const DEFAULT_HOURS: HoursOfOperation = {
 export interface DialogInvocationParameters {
   hours: HoursOfOperation;
   [key: string]: unknown;
+}
+
+export interface AppInstallationParameters {
+  clockFormat?: ClockFormat;
+  selectedFieldIds?: string[];
 }
