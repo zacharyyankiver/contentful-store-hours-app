@@ -100,21 +100,28 @@ function DayRow({
   return (
     <Box
       style={{
+        width: "100%",
         borderBottom: "1px solid #e5e5e5",
         paddingBottom: "12px",
-        paddingTop: "4px",
+        paddingTop: "8px",
       }}
     >
-      <Flex
-        alignItems="flex-start"
-        justifyContent="space-between"
-        gap="spacingM"
+      <Box
+        style={{
+          display: "grid",
+          width: "100%",
+          gridTemplateColumns: dayHours.isOpen
+            ? "140px 140px minmax(0, 1fr) 32px"
+            : "140px 120px minmax(0, 1fr) 32px",
+          alignItems: "start",
+          columnGap: "16px",
+        }}
       >
         {/* Day name and toggle */}
         <Flex
           alignItems="center"
           gap="spacingS"
-          style={{ minWidth: "110px", paddingTop: "4px" }}
+          style={{ minHeight: "36px" }}
         >
           <Switch
             id={`${day}-open`}
@@ -133,7 +140,7 @@ function DayRow({
         {/* 24 hours checkbox - fixed width column */}
         <Flex
           alignItems="center"
-          style={{ minWidth: "120px", paddingTop: "4px" }}
+          style={{ minHeight: "36px" }}
         >
           {dayHours.isOpen ? (
             <Checkbox
@@ -155,33 +162,39 @@ function DayRow({
           gap="spacingS"
           flexWrap="wrap"
           style={{
-            minHeight: "32px",
-            visibility:
-              dayHours.isOpen && !dayHours.is24Hours ? "visible" : "hidden",
+            minHeight: "36px",
           }}
         >
-          {dayHours.slots.map((slot, index) => (
-            <TimeSlotInput
-              key={index}
-              slot={slot}
-              onChange={(newSlot) => handleSlotChange(index, newSlot)}
-              onRemove={() => handleRemoveSlot(index)}
-              canRemove={dayHours.slots.length > 1}
-              clockFormat={clockFormat}
-            />
-          ))}
-          <Button
-            variant="secondary"
-            size="small"
-            startIcon={<PlusIcon />}
-            onClick={handleAddSlot}
-          >
-            Add hours
-          </Button>
+          {dayHours.isOpen && !dayHours.is24Hours ? (
+            <>
+              {dayHours.slots.map((slot, index) => (
+                <TimeSlotInput
+                  key={index}
+                  slot={slot}
+                  onChange={(newSlot) => handleSlotChange(index, newSlot)}
+                  onRemove={() => handleRemoveSlot(index)}
+                  canRemove={dayHours.slots.length > 1}
+                  clockFormat={clockFormat}
+                />
+              ))}
+              <Button
+                variant="secondary"
+                size="small"
+                startIcon={<PlusIcon />}
+                onClick={handleAddSlot}
+              >
+                Add hours
+              </Button>
+            </>
+          ) : !dayHours.isOpen ? (
+            <Box />
+          ) : (
+            <Box />
+          )}
         </Flex>
 
         {/* Menu */}
-        <Box style={{ paddingTop: "4px" }}>
+        <Flex alignItems="center" justifyContent="flex-end" style={{ minHeight: "36px" }}>
           <Menu>
             <Menu.Trigger>
               <IconButton
@@ -196,8 +209,8 @@ function DayRow({
               <Menu.Item onClick={onCopyToWeekdays}>Copy to weekdays</Menu.Item>
             </Menu.List>
           </Menu>
-        </Box>
-      </Flex>
+        </Flex>
+      </Box>
     </Box>
   );
 }

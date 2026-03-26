@@ -118,6 +118,7 @@ export function createMockConfigSdk(
           widgetId?: string;
           widgetNamespace?: string;
         }>;
+        sys?: { version?: number };
       }
     >;
   } = {},
@@ -127,6 +128,22 @@ export function createMockConfigSdk(
     contentTypes = [],
     editorInterfaces = {},
   } = options;
+  const contentTypesById = contentTypes.reduce<
+    Record<
+      string,
+      {
+        name: string;
+        sys: { id: string; version?: number; publishedVersion?: number };
+        fields: Array<{ id: string; name: string; type: string }>;
+      }
+    >
+  >((map, contentType) => {
+    map[contentType.sys.id] = {
+      ...contentType,
+      sys: { ...contentType.sys, version: 1, publishedVersion: 1 },
+    };
+    return map;
+  }, {});
 
   let configureHandler: (() => unknown | Promise<unknown>) | undefined;
   let completionHandler:
@@ -154,12 +171,56 @@ export function createMockConfigSdk(
     cma: {
       contentType: {
         getMany: vi.fn(() => Promise.resolve({ items: contentTypes })),
+        get: vi.fn(({ contentTypeId }: { contentTypeId: string }) =>
+          Promise.resolve(contentTypesById[contentTypeId]),
+        ),
+        update: vi.fn(
+          (
+            { contentTypeId }: { contentTypeId: string },
+            value: {
+              name: string;
+              fields: Array<{ id: string; name: string; type: string }>;
+              sys?: { version?: number; publishedVersion?: number };
+            },
+          ) => {
+            const current = contentTypesById[contentTypeId];
+            const nextVersion = (current?.sys.version ?? 1) + 1;
+            const updated = {
+              ...value,
+              sys: {
+                id: contentTypeId,
+                version: nextVersion,
+                publishedVersion: current?.sys.publishedVersion,
+              },
+            };
+            contentTypesById[contentTypeId] = updated;
+            return Promise.resolve(updated);
+          },
+        ),
+        publish: vi.fn(
+          (
+            { contentTypeId }: { contentTypeId: string },
+            value: { sys?: { version?: number } },
+          ) => {
+            const current = contentTypesById[contentTypeId];
+            const published = {
+              ...current,
+              sys: {
+                ...current.sys,
+                publishedVersion: value.sys?.version ?? current.sys.version,
+              },
+            };
+            contentTypesById[contentTypeId] = published;
+            return Promise.resolve(published);
+          },
+        ),
       },
       editorInterface: {
         get: vi.fn(({ contentTypeId }: { contentTypeId: string }) =>
           Promise.resolve(
             editorInterfaces[contentTypeId] ?? {
               controls: [],
+              sys: { version: 1 },
             },
           ),
         ),
@@ -172,10 +233,21 @@ export function createMockConfigSdk(
                 widgetId?: string;
                 widgetNamespace?: string;
               }>;
+              sys?: { version?: number };
             },
           ) => {
-            editorInterfaces[contentTypeId] = value;
-            return Promise.resolve(value);
+            const current = editorInterfaces[contentTypeId] ?? {
+              controls: [],
+              sys: { version: 1 },
+            };
+            const next = {
+              ...value,
+              sys: {
+                version: (current.sys?.version ?? 1) + 1,
+              },
+            };
+            editorInterfaces[contentTypeId] = next;
+            return Promise.resolve(next);
           },
         ),
       },

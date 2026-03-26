@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { DialogAppSDK } from "@contentful/app-sdk";
 import { useSDK } from "@contentful/react-apps-toolkit";
-import { Button, Stack, Flex } from "@contentful/f36-components";
+import { Button, Stack, Flex, Modal } from "@contentful/f36-components";
 import { css } from "emotion";
 import DayRow from "../components/DayRow";
 import {
@@ -15,41 +15,12 @@ import {
 } from "../types";
 
 const styles = {
-  container: css({
-    display: "grid",
-    gridTemplateRows: "auto auto 1fr auto",
-    height: "100vh",
-    padding: "20px",
-    boxSizing: "border-box",
-    gap: "12px",
-  }),
-  header: css({
-    marginBottom: "16px",
-  }),
-  title: css({
-    fontSize: "24px",
-    fontWeight: "bold",
-    margin: "0 0 8px 0",
-  }),
-  subtitle: css({
-    fontSize: "14px",
-    color: "#666",
-    margin: 0,
-  }),
   content: css({
     minHeight: 0,
     overflowY: "auto",
-    paddingRight: "4px",
-  }),
-  footer: css({
     display: "flex",
-    justifyContent: "flex-end",
+    flexDirection: "column",
     gap: "12px",
-    paddingTop: "12px",
-    borderTop: "1px solid #e5e7eb",
-    backgroundColor: "#fff",
-    position: "sticky",
-    bottom: 0,
   }),
 };
 
@@ -180,51 +151,54 @@ function Dialog() {
   }, [sdk]);
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Hours of Operation</h1>
-        <p className={styles.subtitle}>Set the hours your business is open</p>
-      </div>
+    <Modal isShown onClose={handleCancel} size="fullscreen">
+      {() => (
+        <>
+          <Modal.Header
+            title="Hours of operation"
+            onClose={handleCancel}
+          />
+          <Modal.Content className={styles.content}>
+            <Flex justifyContent="flex-end">
+              <Button
+                variant="secondary"
+                size="small"
+                onClick={allClosed ? handleSetAllOpen : handleSetAllClosed}
+              >
+                {allClosed ? "Set all open" : "Set all closed"}
+              </Button>
+            </Flex>
 
-      <Flex
-        justifyContent="flex-end"
-        gap="spacingS"
-        style={{ marginBottom: "8px" }}
-      >
-        <Button
-          variant="secondary"
-          size="small"
-          onClick={allClosed ? handleSetAllOpen : handleSetAllClosed}
-        >
-          {allClosed ? "Set All Open" : "Set All Closed"}
-        </Button>
-      </Flex>
-
-      <div className={styles.content}>
-        <Stack flexDirection="column" spacing="spacingXs">
-          {DAYS_OF_WEEK.map((day) => (
-            <DayRow
-              key={day}
-              day={day}
-              dayHours={hours[day]}
-              onChange={(dayHours) => handleDayChange(day, dayHours)}
-              onCopyToAll={() => handleCopyToAll(day)}
-              onCopyToWeekdays={() => handleCopyToWeekdays(day)}
-              clockFormat={clockFormat}
-            />
-          ))}
-        </Stack>
-      </div>
-
-      <div className={styles.footer}>
-        <Button variant="secondary" onClick={handleCancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" onClick={handleConfirm}>
-          Save Hours
-        </Button>
-      </div>
-    </div>
+            <Stack
+              flexDirection="column"
+              spacing="spacingXs"
+              alignItems="stretch"
+              style={{ width: "100%" }}
+            >
+              {DAYS_OF_WEEK.map((day) => (
+                <DayRow
+                  key={day}
+                  day={day}
+                  dayHours={hours[day]}
+                  onChange={(dayHours) => handleDayChange(day, dayHours)}
+                  onCopyToAll={() => handleCopyToAll(day)}
+                  onCopyToWeekdays={() => handleCopyToWeekdays(day)}
+                  clockFormat={clockFormat}
+                />
+              ))}
+            </Stack>
+          </Modal.Content>
+          <Modal.Controls>
+            <Button variant="transparent" size="small" onClick={handleCancel}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="small" onClick={handleConfirm}>
+              Save hours
+            </Button>
+          </Modal.Controls>
+        </>
+      )}
+    </Modal>
   );
 }
 

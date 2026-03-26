@@ -73,4 +73,6 @@ export interface AppInstallationParameters {
   selectedContentTypeIds?: string[];
   useCustomDefaults?: boolean;
   defaultHours?: HoursOfOperation;
+  managedFieldId?: string;
+  managedFieldName?: string;
 }

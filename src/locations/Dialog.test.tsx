@@ -20,7 +20,7 @@ describe("Dialog", () => {
 
   it("renders hours of operation title", () => {
     render(<Dialog />);
-    expect(screen.getByText("Hours of Operation")).toBeInTheDocument();
+    expect(screen.getByText("Hours of operation")).toBeInTheDocument();
   });
 
   it("renders all days of the week", () => {
@@ -35,7 +35,7 @@ describe("Dialog", () => {
     expect(screen.getByText("Sunday")).toBeInTheDocument();
   });
 
-  it("renders Save Hours and Cancel buttons", () => {
+  it("renders Save hours and Cancel buttons", () => {
     render(<Dialog />);
 
     expect(
@@ -51,14 +51,14 @@ describe("Dialog", () => {
     expect(mockSdk.close).toHaveBeenCalledWith(null);
   });
 
-  it("calls sdk.close with cleaned hours when Save Hours is clicked", () => {
+  it("calls sdk.close with cleaned hours when Save hours is clicked", () => {
     render(<Dialog />);
 
     fireEvent.click(screen.getByRole("button", { name: /save hours/i }));
     expect(mockSdk.close).toHaveBeenCalled();
   });
 
-  it("renders Set All Closed button", () => {
+  it("renders Set all closed button", () => {
     render(<Dialog />);
 
     expect(
